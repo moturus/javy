@@ -29,25 +29,24 @@ the installed tools; removing it also removes `whamm` and its Wasmtime v47
 dependencies. Javy compilation, plugin initialization and Wasmi execution
 continue to use the dependencies above.
 
-Prepare the default plugin once, from the upstream Javy 9.1.0 release:
+The Motor toolchain builder runs `./motor-build.sh` to build the default
+QuickJS plugin from this checkout and its `Cargo.lock`. WASI SDK 24.0
+provides Clang for QuickJS. The Rust bootstrap compiler builds the
+`wasm32-wasip1` guest, and the host plugin processor initializes it
+deterministically. The same bytes go into Javy and the installed
+`/user/lib/javy/plugins/default.wasm`.
 
-```sh
-mkdir -p target/motor-inputs
-curl -fL https://github.com/bytecodealliance/javy/releases/download/v9.1.0/plugin.wasm.gz \
-  -o target/motor-inputs/plugin.wasm.gz
-printf '%s  %s\n' dc237a6fb9c7e58423456a12fc3c4e7a97d9d1eeb91b89ca73db76b78ae95e83 \
-  target/motor-inputs/plugin.wasm.gz | sha256sum -c -
-gzip -dc target/motor-inputs/plugin.wasm.gz > target/motor-inputs/plugin.wasm
-./motor-build.sh
-```
+Both the Linux plugin processor and the Motor CLI link Binaryen. The build
+uses the toolchain's `llvm-ar` to sort Binaryen's object files by source
+filename, so the order in which `wasm-opt-sys` reads directories cannot
+affect the link.
 
-The build script additionally verifies the decompressed plugin digest. It needs
-`RUSTUP_TOOLCHAIN` set to the Motor Rust toolchain and `MOTOR_SYSROOT` to its
-assembly's sysroot (the `sysroot` directory beside the `images` directory that
-Motor OS's `src/resolve-toolchain-assembly.sh --resolve` prints); Motor OS's
-`src/build-motor-os.sh` exports both. `JAVY_DEFAULT_PLUGIN` can select another
-copy of this same verified input; `CARGO_TARGET_DIR` selects disk-backed output.
-The build does not download the plugin. `JOBS` defaults to two.
+For a standalone Linux build, set `RUSTUP_TOOLCHAIN` to the Motor toolchain,
+`MOTOR_SYSROOT` to its Motor cross sysroot, `WASI_SDK` to the unpacked
+SDK, and `JAVY_WASM_RUSTC` to the bootstrap rustc with the matching
+`wasm32-wasip1` standard library installed. Run `./motor-build.sh`.
+`CARGO_TARGET_DIR` selects the output directory, including
+`default-plugin.wasm`. `JOBS` defaults to two.
 
 Run `./motor-test.sh` (same `RUSTUP_TOOLCHAIN`) to build the native memory/TLS
 test crate; Wasmi's own regressions run in its checkout with its `motor-test.sh`. On Motor, run `motor-javy-tests backing` and `motor-javy-tests tls`
